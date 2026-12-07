@@ -482,6 +482,8 @@
     const DEFAULT_API_BASE = ['http:', 'https:'].includes(window.location.protocol)
         ? '/v1'
         : 'https://integrate.api.nvidia.com/v1';
+    const RECOMMENDED_MODEL = 'z-ai/glm-5.3-flash';
+    const NON_CHAT_MODEL = /embed|nvclip|nemoguard|safety|detector|retriev|gliner2|starcoder2|riva-translate|calibration|pplx-decider/i;
     
     let testCount = 0;
     let isRunning = false;
@@ -643,10 +645,14 @@ ${question}
         return detail ? detail.split(apiKey).join('***') : '';
     }
 
-    async function readCompletionStream(response, apiKey) {
+    async function readCompletionStream(response, apiKey, onProgress) {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         const parts = [];
+        const reasoning = [];
+        let progressPhase = '';
+        let progressTail = '';
+        let progressLength = 0;
         let pending = '';
         let eventData = [];
         let finishReason;
@@ -670,7 +676,23 @@ ${question}
                 }
                 if (data?.error) throw new Error(nvidiaErrorDetail(data, apiKey) || "模型流式请求失败。");
                 const choice = data?.choices?.[0];
-                if (typeof choice?.delta?.content === 'string') parts.push(choice.delta.content);
+                const delta = choice?.delta;
+                const answer = typeof delta?.content === 'string' ? delta.content : '';
+                const thought = typeof delta?.reasoning_content === 'string' ? delta.reasoning_content : '';
+                if (answer) parts.push(answer);
+                if (thought) reasoning.push(thought);
+                const phase = parts.length ? 'answer' : 'reasoning';
+                const text = phase === 'answer' ? answer : thought;
+                if (text) {
+                    if (phase !== progressPhase) {
+                        progressPhase = phase;
+                        progressTail = '';
+                        progressLength = 0;
+                    }
+                    progressTail = (progressTail + text).slice(-1000);
+                    progressLength += text.length;
+                    onProgress?.(phase, progressTail, progressLength);
+                }
                 if (choice?.finish_reason) finishReason = choice.finish_reason;
             }
         }
@@ -697,10 +719,11 @@ ${question}
             reader.releaseLock();
         }
         if (!complete && !finishReason) throw new Error("模型响应流提前中断，请重试。");
-        return { choices: [{ message: { content: parts.join('') }, finish_reason: finishReason }] };
+        const message = { content: parts.join(''), reasoning_content: reasoning.join('') };
+        return { choices: [{ message, finish_reason: finishReason }] };
     }
 
-    async function requestNvidia(base, path, apiKey, { body, controller = new AbortController(), timeout = 120000 } = {}) {
+    async function requestNvidia(base, path, apiKey, { body, onProgress, controller = new AbortController(), timeout = 300000 } = {}) {
         const timeoutId = setTimeout(() => controller.abort(), timeout);
         try {
             let response;
@@ -722,7 +745,7 @@ ${question}
             }
             const contentType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
             if (response.ok && body?.stream && contentType === 'text/event-stream') {
-                return await readCompletionStream(response, apiKey);
+                return await readCompletionStream(response, apiKey, onProgress);
             }
             const data = await response.json().catch(err => {
                 if (err.name === 'AbortError') throw err;
@@ -771,10 +794,16 @@ ${question}
             if (modelRequest !== controller) return;
             if (!Array.isArray(data.data)) throw new Error("API 返回了无效的模型列表。");
             const ids = [...new Set(data.data.map(model => model?.id)
-                .filter(id => typeof id === 'string' && id.trim()))].sort();
-            if (!ids.length) throw new Error("此接口没有返回可用模型。");
-            modelSelect.replaceChildren(new Option("请选择模型", ""), ...ids.map(id => new Option(id, id)));
-            modelHint.textContent = `已读取 ${ids.length} 个模型。请选择支持聊天补全的模型。`;
+                .filter(id => typeof id === 'string' && id.trim() && !NON_CHAT_MODEL.test(id)))].sort();
+            if (!ids.length) throw new Error("此接口没有返回可用的聊天模型。");
+            if (ids.includes(RECOMMENDED_MODEL)) {
+                const others = ids.filter(id => id !== RECOMMENDED_MODEL).map(id => new Option(id, id));
+                modelSelect.replaceChildren(new Option(`${RECOMMENDED_MODEL}（推荐）`, RECOMMENDED_MODEL), ...others);
+                modelSelect.value = RECOMMENDED_MODEL;
+            } else {
+                modelSelect.replaceChildren(new Option("请选择模型", ""), ...ids.map(id => new Option(id, id)));
+            }
+            modelHint.textContent = `已读取 ${ids.length} 个候选聊天模型，可切换模型。`;
         } catch (err) {
             if (modelRequest === controller) modelHint.textContent = `加载失败：${err.message}`;
         } finally {
@@ -785,8 +814,9 @@ ${question}
         }
     }
 
-    async function callLLM(messages, base, apiKey, model, isFramework = false) {
+    async function callLLM(messages, base, apiKey, model, isFramework, onProgress) {
         const data = await requestNvidia(base, '/chat/completions', apiKey, {
+            onProgress,
             body: {
                 model,
                 messages,
@@ -797,10 +827,25 @@ ${question}
         });
         const choice = data.choices?.[0];
         const text = choice?.message?.content;
-        if (typeof text !== 'string' || !text.trim()) {
-            throw new Error(choice?.finish_reason ? `无有效输出 (${choice.finish_reason})` : "模型没有返回文本。");
-        }
-        return text;
+        if (typeof text === 'string' && text.trim()) return text;
+        const thought = choice?.message?.reasoning_content;
+        if (typeof thought === 'string' && thought.trim()) return `推理过程（模型未返回正文）：\n${thought}`;
+        throw new Error(choice?.finish_reason ? `无有效输出 (${choice.finish_reason})` : "模型没有返回文本。");
+    }
+
+    function showStreamProgress(panel, startedAt) {
+        let lastUpdate = 0;
+        let previousPhase;
+        return (phase, tail, length) => {
+            const now = Date.now();
+            if (phase === previousPhase && now - lastUpdate < 200) return;
+            previousPhase = phase;
+            lastUpdate = now;
+            const label = phase === 'reasoning' ? "正在推理" : "正在生成正文";
+            const elapsed = ((now - startedAt) / 1000).toFixed(1);
+            panel.innerHTML = `<div class="hint">${label} · ${length} 字 · ${elapsed} 秒</div>` +
+                `<div style="white-space: pre-wrap;">${length > tail.length ? '…' : ''}${escapeHtml(tail)}</div>`;
+        };
     }
 
     async function runComparison() {
@@ -848,9 +893,9 @@ ${question}
             { role: "user", content: enhancedPrompt }
         ];
         
-        const baselinePromise = callLLM(baselineMessages, base, apiKey, selectedModel, false)
+        const baselinePromise = callLLM(baselineMessages, base, apiKey, selectedModel, false, showStreamProgress(baselineContentDiv, startTotal))
             .catch(err => { baselineError = err; return null; });
-        const frameworkPromise = callLLM(frameworkMessages, base, apiKey, selectedModel, true)
+        const frameworkPromise = callLLM(frameworkMessages, base, apiKey, selectedModel, true, showStreamProgress(frameworkContentDiv, startTotal))
             .catch(err => { frameworkError = err; return null; });
         
         [baselineResult, frameworkResult] = await Promise.all([baselinePromise, frameworkPromise]);

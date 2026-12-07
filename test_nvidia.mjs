@@ -7,6 +7,8 @@ const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const origin = 'https://example.netlify.app';
 const base = `${origin}/v1`;
 const testKey = 'test-only-key';
+const recommended = 'z-ai/glm-5.3-flash';
+const renders = new Map();
 const elements = new Map(Array.from(html.matchAll(/<[^>]+\bid="([^"]+)"[^>]*>/g), ([tag, id]) => {
     const events = new Map();
     return [id, {
@@ -14,6 +16,11 @@ const elements = new Map(Array.from(html.matchAll(/<[^>]+\bid="([^"]+)"[^>]*>/g)
         value: '',
         options: [],
         disabled: /\sdisabled\b/.test(tag),
+        set innerHTML(value) {
+            if (!renders.has(id)) renders.set(id, []);
+            renders.get(id).push(value);
+        },
+        get innerHTML() { return renders.get(id)?.at(-1); },
         addEventListener(name, listener) { events.set(name, listener); },
         dispatch(name) { return events.get(name)?.(); },
         replaceChildren(...options) {
@@ -30,13 +37,16 @@ const start = get('startTestBtn');
 const hint = get('modelHint');
 const requests = [];
 let problem;
+let onlyReasoning = false;
 
 function eventStream() {
     const events = [
         ': keepalive\r\n\r\n',
         'data: {"choices":[{"delta":{"reasoning_content":"hidden"}}]}\r\n\r\n',
-        'data: {"choices":[{"delta":{"content":"Baseline "}}]}\n\n',
-        'data: {"choices":[{"delta":{"content":"result 你好"}}]}\r\n\r\n',
+        ...(onlyReasoning ? [] : [
+            'data: {"choices":[{"delta":{"content":"Baseline "}}]}\n\n',
+            'data: {"choices":[{"delta":{"content":"result 你好"}}]}\r\n\r\n'
+        ]),
         'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
         'data: [DONE]\n\n'
     ];
@@ -69,7 +79,13 @@ runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
             if (options.headers.Authorization !== `Bearer ${testKey}`) {
                 return Response.json({ error: { message: 'Invalid key' } }, { status: 401 });
             }
-            return Response.json({ data: [{ id: 'vendor/z' }, { id: 'vendor/a' }, { id: 'vendor/z' }] });
+            const ids = [
+                'vendor/z', 'vendor/a', 'vendor/z', recommended,
+                'nvidia/embed-qa', 'nvidia/nvclip', 'nvidia/nemoguard', 'nvidia/content-safety',
+                'nvidia/video-detector', 'nvidia/nemoretriever', 'fastino/gliner2-pii',
+                'bigcode/starcoder2', 'nvidia/riva-translate', 'nvidia/ising-calibration'
+            ];
+            return Response.json({ data: ids.map(id => ({ id })) });
         }
         const { messages } = JSON.parse(options.body);
         if (messages[1].content === 'test question') return eventStream();
@@ -94,8 +110,9 @@ key.dispatch('change');
 await setImmediate();
 assert.equal(requests[1].url, `${base}/models`);
 assert.equal(requests[1].method, 'GET');
-assert.deepEqual(Array.from(model.options, option => option.value), ['', 'vendor/a', 'vendor/z']);
-assert.ok(!model.disabled && start.disabled);
+assert.deepEqual(Array.from(model.options, option => option.value), [recommended, 'vendor/a', 'vendor/z']);
+assert.equal(model.value, recommended);
+assert.ok(!model.disabled && !start.disabled);
 
 model.value = 'vendor/z';
 model.dispatch('change');
@@ -117,13 +134,19 @@ assert.match(get('baselineContentArea').innerHTML, /Baseline result/);
 assert.match(get('baselineContentArea').innerHTML, /Baseline result 你好/);
 assert.doesNotMatch(get('baselineContentArea').innerHTML, /hidden/);
 assert.match(get('frameworkContentArea').innerHTML, /Framework result/);
+assert.ok(renders.get('baselineContentArea').some(render => /正在推理.*hidden/.test(render)));
+assert.ok(renders.get('baselineContentArea').some(render => /正在生成正文/.test(render)));
+
+onlyReasoning = true;
+await start.dispatch('click');
+assert.match(get('baselineContentArea').innerHTML, /推理过程（模型未返回正文）：\s*hidden/);
 
 get('apiBaseInput').value = '/proxy/v1/';
 get('apiBaseInput').dispatch('input');
 assert.ok(model.disabled && model.options.length === 1 && start.disabled);
 await load.dispatch('click');
 assert.equal(requests.at(-1).url, `${origin}/proxy/v1/models`);
-assert.ok(!model.disabled && start.disabled);
+assert.ok(!model.disabled && !start.disabled);
 
 problem = { detail: 'Authorization failed' };
 await load.dispatch('click');
@@ -133,4 +156,4 @@ problem = { title: 'Forbidden', error: { message: 'Legacy error' } };
 await load.dispatch('click');
 assert.match(hint.textContent, /HTTP 403 · Forbidden/);
 
-console.log('NVIDIA mocked fetch: discovery, HTTP errors, model selection, streamed SSE and JSON fallback comparisons, and proxy configuration passed.');
+console.log('NVIDIA mocked fetch: model filtering and default, HTTP errors, live reasoning and answer progress, reasoning and JSON fallbacks, and proxy configuration passed.');
