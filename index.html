@@ -8,7 +8,6 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>AI 验证测试平台 | 纯模型 vs 优化框架 (NVIDIA)</title>
-    <meta name="nvidia-api-base" content="https://integrate.api.nvidia.com/v1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -480,7 +479,9 @@
 </div>
 
 <script>
-    const DEFAULT_API_BASE = document.querySelector('meta[name="nvidia-api-base"]').content;
+    const DEFAULT_API_BASE = ['http:', 'https:'].includes(window.location.protocol)
+        ? '/v1'
+        : 'https://integrate.api.nvidia.com/v1';
     
     let testCount = 0;
     let isRunning = false;

@@ -4,7 +4,8 @@ import { setImmediate } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
-const base = 'https://integrate.api.nvidia.com/v1';
+const origin = 'https://example.netlify.app';
+const base = `${origin}/v1`;
 const testKey = 'test-only-key';
 const elements = new Map(Array.from(html.matchAll(/<[^>]+\bid="([^"]+)"[^>]*>/g), ([tag, id]) => {
     const events = new Map();
@@ -33,11 +34,10 @@ let problem;
 runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
     document: {
         getElementById: get,
-        querySelector: () => ({ content: base }),
         querySelectorAll: () => []
     },
-    location: { origin: 'http://127.0.0.1:8000' },
-    window: { location: { protocol: 'http:' } },
+    location: { origin },
+    window: { location: { protocol: 'https:' } },
     Option: class { constructor(text, value) { Object.assign(this, { text, value }); } },
     AbortController, URL, setTimeout, clearTimeout,
     setInterval: () => {},
@@ -100,7 +100,7 @@ get('apiBaseInput').value = '/proxy/v1/';
 get('apiBaseInput').dispatch('input');
 assert.ok(model.disabled && model.options.length === 1 && start.disabled);
 await load.dispatch('click');
-assert.equal(requests.at(-1).url, 'http://127.0.0.1:8000/proxy/v1/models');
+assert.equal(requests.at(-1).url, `${origin}/proxy/v1/models`);
 assert.ok(!model.disabled && start.disabled);
 
 problem = { detail: 'Authorization failed' };

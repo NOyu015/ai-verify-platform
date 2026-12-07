@@ -46,10 +46,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.check_origin():
             return
         if self.path in ("/", "/index.html"):
-            page = INDEX.read_bytes().replace(
-                b'content="https://integrate.api.nvidia.com/v1"', b'content="/v1"', 1
-            )
-            self.send_body(200, page, "text/html; charset=utf-8")
+            self.send_body(200, INDEX.read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/v1/models":
             self.forward_request()
         else:
