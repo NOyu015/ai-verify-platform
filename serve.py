@@ -1,4 +1,5 @@
 import json
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -32,6 +33,20 @@ class Handler(BaseHTTPRequestHandler):
     def send_api_error(self, status, message):
         body = json.dumps({"error": {"message": message}}).encode()
         self.send_body(status, body, "application/json")
+
+    def send_event_stream(self, response):
+        self.close_connection = True
+        try:
+            self.send_response(response.status)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            while chunk := response.read1(8192):
+                self.wfile.write(chunk)
+                self.wfile.flush()
+        except (OSError, HTTPException):
+            pass
 
     def check_origin(self):
         host = self.headers.get("Host")
@@ -78,6 +93,7 @@ class Handler(BaseHTTPRequestHandler):
         headers = {"Authorization": auth, "Accept": "application/json"}
         if body is not None:
             headers["Content-Type"] = "application/json"
+            headers["Accept"] = "text/event-stream, application/json"
         request = Request(NVIDIA_ORIGIN + self.path, data=body, headers=headers, method=self.command)
         try:
             try:
@@ -87,6 +103,9 @@ class Handler(BaseHTTPRequestHandler):
             with response:
                 if 300 <= response.status < 400:
                     self.send_api_error(502, "Unexpected redirect from NVIDIA.")
+                    return
+                if body is not None and 200 <= response.status < 300 and response.headers.get_content_type() == "text/event-stream":
+                    self.send_event_stream(response)
                     return
                 payload = response.read()
                 status = response.status

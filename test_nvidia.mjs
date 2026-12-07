@@ -31,6 +31,25 @@ const hint = get('modelHint');
 const requests = [];
 let problem;
 
+function eventStream() {
+    const events = [
+        ': keepalive\r\n\r\n',
+        'data: {"choices":[{"delta":{"reasoning_content":"hidden"}}]}\r\n\r\n',
+        'data: {"choices":[{"delta":{"content":"Baseline "}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"result 你好"}}]}\r\n\r\n',
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
+        'data: [DONE]\n\n'
+    ];
+    const bytes = new TextEncoder().encode(events.join(''));
+    const stream = new ReadableStream({
+        start(controller) {
+            for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+            controller.close();
+        }
+    });
+    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } });
+}
+
 runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
     document: {
         getElementById: get,
@@ -39,7 +58,7 @@ runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
     location: { origin },
     window: { location: { protocol: 'https:' } },
     Option: class { constructor(text, value) { Object.assign(this, { text, value }); } },
-    AbortController, URL, setTimeout, clearTimeout,
+    AbortController, TextDecoder, URL, setTimeout, clearTimeout,
     setInterval: () => {},
     fetch: async (url, options) => {
         requests.push({ url, ...options });
@@ -53,8 +72,8 @@ runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
             return Response.json({ data: [{ id: 'vendor/z' }, { id: 'vendor/a' }, { id: 'vendor/z' }] });
         }
         const { messages } = JSON.parse(options.body);
-        const content = messages[1].content === 'test question' ? 'Baseline result' : 'Framework result';
-        return Response.json({ choices: [{ message: { content } }] });
+        if (messages[1].content === 'test question') return eventStream();
+        return Response.json({ choices: [{ message: { content: 'Framework result' } }] });
     }
 });
 
@@ -90,10 +109,13 @@ for (const { url, method, headers, body } of completions) {
     assert.equal(headers.Authorization, `Bearer ${testKey}`);
     const payload = JSON.parse(body);
     assert.equal(payload.model, 'vendor/z');
+    assert.equal(payload.stream, true);
     assert.deepEqual(payload.messages.map(message => message.role), ['system', 'user']);
     assert.match(payload.messages[1].content, /test question/);
 }
 assert.match(get('baselineContentArea').innerHTML, /Baseline result/);
+assert.match(get('baselineContentArea').innerHTML, /Baseline result 你好/);
+assert.doesNotMatch(get('baselineContentArea').innerHTML, /hidden/);
 assert.match(get('frameworkContentArea').innerHTML, /Framework result/);
 
 get('apiBaseInput').value = '/proxy/v1/';
@@ -111,4 +133,4 @@ problem = { title: 'Forbidden', error: { message: 'Legacy error' } };
 await load.dispatch('click');
 assert.match(hint.textContent, /HTTP 403 · Forbidden/);
 
-console.log('NVIDIA mocked fetch: discovery, HTTP 401 recovery, model selection, both comparisons, proxy configuration, and HTTP 403 problem details passed.');
+console.log('NVIDIA mocked fetch: discovery, HTTP errors, model selection, streamed SSE and JSON fallback comparisons, and proxy configuration passed.');

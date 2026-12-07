@@ -637,6 +637,69 @@ ${question}
         return url.href.replace(/\/+$/, '');
     }
 
+    function nvidiaErrorDetail(data, apiKey) {
+        const detail = [data?.detail, data?.title, data?.error?.message]
+            .find(value => typeof value === 'string' && value.trim());
+        return detail ? detail.split(apiKey).join('***') : '';
+    }
+
+    async function readCompletionStream(response, apiKey) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        const parts = [];
+        let pending = '';
+        let eventData = [];
+        let finishReason;
+        let complete = false;
+
+        function consumeLine(line) {
+            if (line.startsWith('data:')) {
+                eventData.push(line.slice(5).replace(/^ /, ''));
+            } else if (line === '' && eventData.length) {
+                const payload = eventData.join('\n');
+                eventData = [];
+                if (payload.trim() === '[DONE]') {
+                    complete = true;
+                    return;
+                }
+                let data;
+                try {
+                    data = JSON.parse(payload);
+                } catch {
+                    throw new Error("模型返回了无效的流式数据。");
+                }
+                if (data?.error) throw new Error(nvidiaErrorDetail(data, apiKey) || "模型流式请求失败。");
+                const choice = data?.choices?.[0];
+                if (typeof choice?.delta?.content === 'string') parts.push(choice.delta.content);
+                if (choice?.finish_reason) finishReason = choice.finish_reason;
+            }
+        }
+
+        try {
+            while (!complete) {
+                const { value, done } = await reader.read();
+                pending += decoder.decode(value, { stream: !done });
+                let newline;
+                while (!complete && (newline = pending.indexOf('\n')) !== -1) {
+                    consumeLine(pending.slice(0, newline).replace(/\r$/, ''));
+                    pending = pending.slice(newline + 1);
+                }
+                if (done) {
+                    if (!complete) {
+                        consumeLine(pending.replace(/\r$/, ''));
+                        consumeLine('');
+                    }
+                    break;
+                }
+            }
+        } finally {
+            await reader.cancel().catch(() => {});
+            reader.releaseLock();
+        }
+        if (!complete && !finishReason) throw new Error("模型响应流提前中断，请重试。");
+        return { choices: [{ message: { content: parts.join('') }, finish_reason: finishReason }] };
+    }
+
     async function requestNvidia(base, path, apiKey, { body, controller = new AbortController(), timeout = 120000 } = {}) {
         const timeoutId = setTimeout(() => controller.abort(), timeout);
         try {
@@ -646,7 +709,7 @@ ${question}
                     method: body ? 'POST' : 'GET',
                     headers: {
                         Authorization: `Bearer ${apiKey}`,
-                        ...(body && { 'Content-Type': 'application/json' })
+                        ...(body && { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' })
                     },
                     body: body ? JSON.stringify(body) : undefined,
                     credentials: 'omit',
@@ -657,14 +720,16 @@ ${question}
                 if (err.name === 'AbortError') throw err;
                 throw new Error("无法连接 API（可能是网络或 CORS 限制）。请运行 python3 serve.py 使用本地代理，或配置可信代理。");
             }
+            const contentType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+            if (response.ok && body?.stream && contentType === 'text/event-stream') {
+                return await readCompletionStream(response, apiKey);
+            }
             const data = await response.json().catch(err => {
                 if (err.name === 'AbortError') throw err;
                 return null;
             });
             if (!response.ok) {
-                const detail = [data?.detail, data?.title, data?.error?.message]
-                    .find(value => typeof value === 'string' && value.trim());
-                const safeDetail = detail ? detail.split(apiKey).join('***') : '';
+                const safeDetail = nvidiaErrorDetail(data, apiKey);
                 throw new Error(`HTTP ${response.status}${safeDetail ? ` · ${safeDetail}` : ''}`);
             }
             if (!data) throw new Error("API 返回了无效的 JSON。");
@@ -725,6 +790,7 @@ ${question}
             body: {
                 model,
                 messages,
+                stream: true,
                 temperature: isFramework ? 0.85 : 0.7,
                 max_tokens: 8192
             }

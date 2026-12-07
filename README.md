@@ -13,4 +13,4 @@ Netlify 站点通过同源的 `/v1` 将请求转发给 NVIDIA，避免浏览器�
 
 页面不保存密钥。站点代理会把密钥和请求转发到 NVIDIA；如需配置自定义代理，请只使用你信任的服务。
 
-开发验证：使用 Node.js 22+ 运行 `node test_nvidia.mjs`。测试模拟 NVIDIA 响应，不需要真实密钥。
+开发验证：使用 Node.js 22+ 运行 `node test_nvidia.mjs`，使用 Python 3 运行 `python3 -B -m unittest test_serve`。测试模拟 NVIDIA 响应，不需要真实密钥。
