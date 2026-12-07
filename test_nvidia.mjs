@@ -28,6 +28,7 @@ const load = get('loadModelsBtn');
 const start = get('startTestBtn');
 const hint = get('modelHint');
 const requests = [];
+let problem;
 
 runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
     document: {
@@ -43,6 +44,9 @@ runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
     fetch: async (url, options) => {
         requests.push({ url, ...options });
         if (url.endsWith('/models')) {
+            if (problem) {
+                return Response.json(problem, { status: 403, headers: { 'Content-Type': 'application/problem+json' } });
+            }
             if (options.headers.Authorization !== `Bearer ${testKey}`) {
                 return Response.json({ error: { message: 'Invalid key' } }, { status: 401 });
             }
@@ -63,6 +67,7 @@ assert.ok(start.disabled && model.disabled && load.disabled);
 setKey('bad-key');
 await load.dispatch('click');
 assert.match(hint.textContent, /HTTP 401/);
+assert.match(hint.textContent, /Invalid key/);
 assert.ok(!load.disabled && model.disabled && start.disabled);
 
 setKey(testKey);
@@ -98,4 +103,12 @@ await load.dispatch('click');
 assert.equal(requests.at(-1).url, 'http://127.0.0.1:8000/proxy/v1/models');
 assert.ok(!model.disabled && start.disabled);
 
-console.log('NVIDIA mocked fetch: discovery, HTTP 401 recovery, model selection, both comparisons, and proxy configuration passed.');
+problem = { detail: 'Authorization failed' };
+await load.dispatch('click');
+assert.match(hint.textContent, /HTTP 403 · Authorization failed/);
+
+problem = { title: 'Forbidden', error: { message: 'Legacy error' } };
+await load.dispatch('click');
+assert.match(hint.textContent, /HTTP 403 · Forbidden/);
+
+console.log('NVIDIA mocked fetch: discovery, HTTP 401 recovery, model selection, both comparisons, proxy configuration, and HTTP 403 problem details passed.');

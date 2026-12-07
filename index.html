@@ -660,8 +660,9 @@ ${question}
                 return null;
             });
             if (!response.ok) {
-                const detail = data?.error?.message;
-                const safeDetail = typeof detail === 'string' ? detail.split(apiKey).join('***') : '';
+                const detail = [data?.detail, data?.title, data?.error?.message]
+                    .find(value => typeof value === 'string' && value.trim());
+                const safeDetail = detail ? detail.split(apiKey).join('***') : '';
                 throw new Error(`HTTP ${response.status}${safeDetail ? ` · ${safeDetail}` : ''}`);
             }
             if (!data) throw new Error("API 返回了无效的 JSON。");
