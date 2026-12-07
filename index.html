@@ -793,9 +793,11 @@ ${question}
             const data = await requestNvidia(apiBaseUrl(), '/models', apiKey, { controller, timeout: 20000 });
             if (modelRequest !== controller) return;
             if (!Array.isArray(data.data)) throw new Error("API 返回了无效的模型列表。");
-            const ids = [...new Set(data.data.map(model => model?.id)
-                .filter(id => typeof id === 'string' && id.trim() && !NON_CHAT_MODEL.test(id)))].sort();
-            if (!ids.length) throw new Error("此接口没有返回可用的聊天模型。");
+            const available = [...new Set(data.data.map(model => model?.id)
+                .filter(id => typeof id === 'string' && id.trim()))].sort();
+            if (!available.length) throw new Error("此接口没有返回可用模型。");
+            const chatModels = available.filter(id => !NON_CHAT_MODEL.test(id.slice(id.lastIndexOf('/') + 1)));
+            const ids = chatModels.length ? chatModels : available;
             if (ids.includes(RECOMMENDED_MODEL)) {
                 const others = ids.filter(id => id !== RECOMMENDED_MODEL).map(id => new Option(id, id));
                 modelSelect.replaceChildren(new Option(`${RECOMMENDED_MODEL}（推荐）`, RECOMMENDED_MODEL), ...others);
@@ -803,7 +805,9 @@ ${question}
             } else {
                 modelSelect.replaceChildren(new Option("请选择模型", ""), ...ids.map(id => new Option(id, id)));
             }
-            modelHint.textContent = `已读取 ${ids.length} 个候选聊天模型，可切换模型。`;
+            modelHint.textContent = chatModels.length
+                ? `已读取 ${ids.length} 个候选聊天模型，可切换模型。`
+                : "未识别到聊天模型，已显示完整列表。请选择支持聊天补全的模型。";
         } catch (err) {
             if (modelRequest === controller) modelHint.textContent = `加载失败：${err.message}`;
         } finally {

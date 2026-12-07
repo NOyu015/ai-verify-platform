@@ -38,6 +38,7 @@ const hint = get('modelHint');
 const requests = [];
 let problem;
 let onlyReasoning = false;
+let catalog;
 
 function eventStream() {
     const events = [
@@ -79,8 +80,8 @@ runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {
             if (options.headers.Authorization !== `Bearer ${testKey}`) {
                 return Response.json({ error: { message: 'Invalid key' } }, { status: 401 });
             }
-            const ids = [
-                'vendor/z', 'vendor/a', 'vendor/z', recommended,
+            const ids = catalog ?? [
+                'vendor/z', 'vendor/a', 'vendor/z', recommended, 'safety-lab/llama-chat',
                 'nvidia/embed-qa', 'nvidia/nvclip', 'nvidia/nemoguard', 'nvidia/content-safety',
                 'nvidia/video-detector', 'nvidia/nemoretriever', 'fastino/gliner2-pii',
                 'bigcode/starcoder2', 'nvidia/riva-translate', 'nvidia/ising-calibration'
@@ -110,7 +111,7 @@ key.dispatch('change');
 await setImmediate();
 assert.equal(requests[1].url, `${base}/models`);
 assert.equal(requests[1].method, 'GET');
-assert.deepEqual(Array.from(model.options, option => option.value), [recommended, 'vendor/a', 'vendor/z']);
+assert.deepEqual(Array.from(model.options, option => option.value), [recommended, 'safety-lab/llama-chat', 'vendor/a', 'vendor/z']);
 assert.equal(model.value, recommended);
 assert.ok(!model.disabled && !start.disabled);
 
@@ -158,5 +159,12 @@ assert.match(hint.textContent, /HTTP 403 · Authorization failed/);
 problem = { title: 'Forbidden', error: { message: 'Legacy error' } };
 await load.dispatch('click');
 assert.match(hint.textContent, /HTTP 403 · Forbidden/);
+
+problem = null;
+catalog = ['nvidia/embed-qa', 'lab/video-detector'];
+await load.dispatch('click');
+assert.deepEqual(Array.from(model.options, option => option.value), ['', 'lab/video-detector', 'nvidia/embed-qa']);
+assert.match(hint.textContent, /已显示完整列表/);
+assert.ok(!model.disabled && start.disabled);
 
 console.log('NVIDIA mocked fetch: model filtering and default, HTTP errors, live reasoning and answer progress, reasoning and JSON fallbacks, and proxy configuration passed.');
