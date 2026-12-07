@@ -139,7 +139,10 @@ assert.ok(renders.get('baselineContentArea').some(render => /正在生成正文/
 
 onlyReasoning = true;
 await start.dispatch('click');
-assert.match(get('baselineContentArea').innerHTML, /推理过程（模型未返回正文）：\s*hidden/);
+assert.match(get('baselineContentArea').innerHTML, /未完成 \/ 仅推理\s*hidden/);
+assert.match(get('baselineScoreBadge').innerHTML, /—/);
+assert.match(get('frameworkScoreBadge').innerHTML, /\d/);
+assert.match(get('statusMessage').textContent, /对比未完成/);
 
 get('apiBaseInput').value = '/proxy/v1/';
 get('apiBaseInput').dispatch('input');

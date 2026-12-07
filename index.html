@@ -827,9 +827,11 @@ ${question}
         });
         const choice = data.choices?.[0];
         const text = choice?.message?.content;
-        if (typeof text === 'string' && text.trim()) return text;
+        if (typeof text === 'string' && text.trim()) return { text, hasAnswer: true };
         const thought = choice?.message?.reasoning_content;
-        if (typeof thought === 'string' && thought.trim()) return `推理过程（模型未返回正文）：\n${thought}`;
+        if (typeof thought === 'string' && thought.trim()) {
+            return { text: `未完成 / 仅推理\n${thought}`, hasAnswer: false };
+        }
         throw new Error(choice?.finish_reason ? `无有效输出 (${choice.finish_reason})` : "模型没有返回文本。");
     }
 
@@ -901,8 +903,8 @@ ${question}
         [baselineResult, frameworkResult] = await Promise.all([baselinePromise, frameworkPromise]);
         const totalDuration = Date.now() - startTotal;
         
-        let baselineText = baselineResult || (baselineError ? `调用失败: ${baselineError.message}` : "无响应");
-        let frameworkText = frameworkResult || (frameworkError ? `调用失败: ${frameworkError.message}` : "无响应");
+        const baselineText = baselineResult?.text || (baselineError ? `调用失败: ${baselineError.message}` : "无响应");
+        const frameworkText = frameworkResult?.text || (frameworkError ? `调用失败: ${frameworkError.message}` : "无响应");
         
         if (dynamicConcepts.length > 0 && frameworkResult) {
             conceptsPanel.style.display = 'block';
@@ -911,23 +913,23 @@ ${question}
             conceptsPanel.style.display = 'none';
         }
         
-        const baselineEval = baselineResult && evaluateContent(baselineResult);
-        const frameworkEval = frameworkResult && evaluateContent(frameworkResult);
+        const baselineEval = baselineResult?.hasAnswer ? evaluateContent(baselineText) : null;
+        const frameworkEval = frameworkResult?.hasAnswer ? evaluateContent(frameworkText) : null;
         
         baselineContentDiv.innerHTML = `<div style="white-space: pre-wrap;">${escapeHtml(baselineText)}</div>`;
         frameworkContentDiv.innerHTML = `<div style="white-space: pre-wrap;">${escapeHtml(frameworkText)}</div>`;
         
         baselineScoreSpan.innerHTML = `评分: <span class="score-highlight">${baselineEval?.overall ?? '—'}</span>`;
         frameworkScoreSpan.innerHTML = `评分: <span class="score-highlight">${frameworkEval?.overall ?? '—'}</span>`;
-        baselineWordsSpan.innerText = `字数: ${baselineResult?.length ?? '—'}`;
-        frameworkWordsSpan.innerText = `字数: ${frameworkResult?.length ?? '—'}`;
+        baselineWordsSpan.innerText = `字数: ${baselineEval ? baselineText.length : '—'}`;
+        frameworkWordsSpan.innerText = `字数: ${frameworkEval ? frameworkText.length : '—'}`;
         baselineTimeSpan.innerText = `耗时: ${totalDuration}ms`;
         frameworkTimeSpan.innerText = `耗时: ${totalDuration}ms`;
         
         testCount++;
         testCountDisplay.innerText = `已测试: ${testCount} 次`;
         
-        if (!baselineError && !frameworkError) {
+        if (baselineEval && frameworkEval) {
             const improvement = (frameworkEval.overall - baselineEval.overall).toFixed(3);
             if (frameworkEval.overall > baselineEval.overall) {
                 updateStatus(`优化框架胜出 · 改进 +${improvement} · 总耗时 ${totalDuration}ms`);
@@ -936,8 +938,10 @@ ${question}
             } else {
                 updateStatus(`两者评分持平 · 总耗时 ${totalDuration}ms`);
             }
-        } else {
+        } else if (baselineError || frameworkError) {
             updateStatus(`部分调用出错: 纯模型 ${baselineError?.message || 'OK'} | 框架 ${frameworkError?.message || 'OK'}`, true);
+        } else {
+            updateStatus(`对比未完成 · 至少一侧仅返回推理，未评分 · 总耗时 ${totalDuration}ms`);
         }
         
         if (baselineError || frameworkError) {
