@@ -2,439 +2,438 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-    <title>AI 验证测试平台 | 纯模型 vs 优化框架 (Gemini)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0F172A">
+    <meta name="color-scheme" content="dark">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>AI 验证测试平台 | 纯模型 vs 优化框架 (NVIDIA)</title>
+    <meta name="nvidia-api-base" content="https://integrate.api.nvidia.com/v1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        /* ===== Design tokens (UI UX Pro Max: Dark Mode OLED · developer tool) ===== */
+        :root {
+            --bg: #0B1120;
+            --bg-2: #0F172A;
+            --card: #131C2E;
+            --card-2: #1B2336;
+            --muted: #272F42;
+            --border: #2A3448;
+            --border-strong: #475569;
+            --fg: #F8FAFC;
+            --fg-2: #CBD5E1;
+            --fg-muted: #94A3B8;
+            --accent: #22C55E;
+            --accent-ink: #052E16;
+            --accent-soft: rgba(34,197,94,0.12);
+            --violet: #A78BFA;
+            --violet-soft: rgba(167,139,250,0.12);
+            --danger: #F87171;
+            --danger-soft: rgba(248,113,113,0.12);
+            --warn: #FBBF24;
+            --warn-soft: rgba(251,191,36,0.10);
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --radius-sm: 10px;
+            --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+            --ease: cubic-bezier(.2,.8,.2,1);
+            --safe-t: env(safe-area-inset-top);
+            --safe-b: env(safe-area-inset-bottom);
+            --safe-l: env(safe-area-inset-left);
+            --safe-r: env(safe-area-inset-right);
         }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
         body {
-            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            font-family: var(--font-body);
+            background:
+                radial-gradient(1200px 600px at 100% -10%, rgba(34,197,94,0.08), transparent 60%),
+                radial-gradient(900px 500px at -10% 110%, rgba(167,139,250,0.07), transparent 60%),
+                var(--bg);
+            color: var(--fg);
             min-height: 100vh;
-            padding: 24px;
+            min-height: 100dvh;
+            line-height: 1.55;
+            -webkit-font-smoothing: antialiased;
         }
 
-        .container {
-            max-width: 1500px;
+        svg.i { width: 18px; height: 18px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        svg.i-sm { width: 15px; height: 15px; }
+
+        .app {
+            max-width: 1440px;
             margin: 0 auto;
-            background: rgba(255, 255, 255, 0.98);
-            border-radius: 32px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
-            overflow: hidden;
-        }
-
-        .header {
-            background: linear-gradient(98deg, #1e1b4b 0%, #312e81 100%);
-            color: white;
-            padding: 28px 36px;
-            border-bottom: 1px solid rgba(255,255,255,0.15);
-        }
-
-        .header h1 {
-            font-size: 1.9rem;
-            font-weight: 700;
-            letter-spacing: -0.3px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        .header p {
-            margin-top: 8px;
-            opacity: 0.85;
-            font-size: 0.95rem;
-        }
-
-        .badge-model {
-            background: #10b981;
-            font-size: 0.7rem;
-            padding: 4px 12px;
-            border-radius: 40px;
-            font-weight: 500;
-        }
-
-        .main-flex {
-            display: flex;
-            flex-wrap: wrap;
-        }
-
-        .control-panel {
-            width: 340px;
-            background: #f8fafc;
-            border-right: 1px solid #e2e8f0;
-            padding: 28px 24px;
+            min-height: 100dvh;
             display: flex;
             flex-direction: column;
-            gap: 28px;
+            padding-left: var(--safe-l);
+            padding-right: var(--safe-r);
         }
 
-        .api-section label {
-            display: block;
-            font-weight: 600;
-            font-size: 0.85rem;
-            color: #0f172a;
-            margin-bottom: 8px;
+        /* ===== Header ===== */
+        .header {
+            position: sticky; top: 0; z-index: 10;
+            padding: calc(14px + var(--safe-t)) 16px 14px;
+            background: rgba(11,17,32,0.82);
+            backdrop-filter: saturate(160%) blur(14px);
+            -webkit-backdrop-filter: saturate(160%) blur(14px);
+            border-bottom: 1px solid var(--border);
+        }
+        .header-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .brand-mark {
+            width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+            display: grid; place-items: center;
+            background: var(--accent-soft); color: var(--accent);
+            border: 1px solid rgba(34,197,94,0.35);
+        }
+        .header h1 {
+            font-family: var(--font-mono);
+            font-size: clamp(1rem, 4.2vw, 1.35rem);
+            font-weight: 700; letter-spacing: -0.02em;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .badge-model {
+            font-family: var(--font-mono);
+            font-size: 0.68rem; font-weight: 600;
+            padding: 5px 10px; border-radius: 999px;
+            background: var(--accent-soft); color: var(--accent);
+            border: 1px solid rgba(34,197,94,0.3);
+            white-space: nowrap; flex-shrink: 0;
+        }
+        .header p { margin-top: 8px; color: var(--fg-muted); font-size: 0.8rem; }
+
+        /* ===== Layout (mobile first) ===== */
+        .main-flex { display: flex; flex-direction: column; flex: 1; gap: 16px; padding: 16px; }
+
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
         }
 
-        .api-section input, .api-section select {
+        .control-panel { padding: 18px 16px; display: flex; flex-direction: column; gap: 18px; }
+
+        .field-label {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 0.8rem; font-weight: 600; color: var(--fg-2);
+            margin-bottom: 8px; letter-spacing: 0.01em;
+        }
+        .field-label svg { color: var(--fg-muted); }
+        .hint { font-size: 0.72rem; color: var(--fg-muted); margin-top: 6px; }
+
+        .input, .select, .textarea {
             width: 100%;
-            padding: 12px 14px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 20px;
-            font-size: 0.85rem;
-            background: white;
-            transition: all 0.2s;
+            font: inherit;
+            font-size: 16px; /* 防 iOS 聚焦放大 */
+            color: var(--fg);
+            background: var(--bg-2);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-md);
+            transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+            -webkit-appearance: none; appearance: none;
+        }
+        .input, .select { min-height: 48px; padding: 12px 14px; }
+        .input { font-family: var(--font-mono); font-size: 15px; letter-spacing: 0.02em; }
+        .input::placeholder, .textarea::placeholder { color: #64748B; }
+        .select {
+            padding-right: 40px; cursor: pointer;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 14px center;
+        }
+        .textarea { min-height: 150px; padding: 14px; resize: vertical; line-height: 1.6; }
+        .input:focus, .select:focus, .textarea:focus {
+            outline: none; border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(34,197,94,0.22);
         }
 
-        .api-section input:focus, .api-section select:focus {
-            outline: none;
-            border-color: #4f46e5;
-            box-shadow: 0 0 0 3px rgba(79,70,229,0.2);
+        .button-group { display: flex; gap: 10px; margin-top: 12px; }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            min-height: 50px; padding: 12px 18px;
+            border-radius: var(--radius-md);
+            font: inherit; font-size: 0.95rem; font-weight: 600;
+            cursor: pointer; touch-action: manipulation;
+            transition: transform .15s var(--ease), background-color .2s var(--ease), box-shadow .2s var(--ease), border-color .2s var(--ease);
         }
+        .btn:focus-visible, .example-chip:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+        .btn-primary { flex: 1; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+        .btn-primary:active:not(:disabled) { transform: scale(0.98); }
+        .btn-secondary { background: transparent; color: var(--fg-2); border: 1px solid var(--border-strong); white-space: nowrap; }
+        .btn-secondary:active { background: var(--muted); }
+        button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 
-        .question-area textarea {
-            width: 100%;
-            height: 160px;
-            padding: 12px 16px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 24px;
-            font-size: 0.9rem;
-            font-family: inherit;
-            resize: vertical;
-            background: white;
-        }
-
-        .question-area textarea:focus {
-            outline: none;
-            border-color: #4f46e5;
-            box-shadow: 0 0 0 3px rgba(79,70,229,0.2);
-        }
-
-        .button-group {
-            display: flex;
-            gap: 14px;
-            margin-top: 8px;
-        }
-
-        .btn-primary {
-            background: linear-gradient(95deg, #4f46e5, #7c3aed);
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 40px;
-            font-weight: 600;
-            cursor: pointer;
-            flex: 1;
-            font-size: 0.9rem;
-            transition: all 0.2s;
-        }
-
-        .btn-primary:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 12px 20px -10px #4f46e5;
-        }
-
-        .btn-secondary {
-            background: #f1f5f9;
-            border: 1px solid #cbd5e1;
-            color: #334155;
-            padding: 12px 20px;
-            border-radius: 40px;
-            font-weight: 500;
-            cursor: pointer;
-        }
-
-        .btn-secondary:hover {
-            background: #e2e8f0;
-        }
-
-        .examples-box {
-            background: #eff6ff;
-            border-radius: 24px;
-            padding: 16px;
-            border: 1px solid #bfdbfe;
+        @media (hover: hover) {
+            .btn-primary:hover:not(:disabled) { box-shadow: 0 0 0 4px rgba(34,197,94,0.18), 0 10px 30px -12px rgba(34,197,94,0.6); }
+            .btn-secondary:hover { background: var(--muted); border-color: var(--fg-muted); }
+            .example-chip:hover { border-color: var(--accent); background: var(--card-2); }
         }
 
         .examples-box h3 {
-            font-size: 0.85rem;
-            font-weight: 700;
-            margin-bottom: 12px;
-            color: #1e40af;
+            display: flex; align-items: center; gap: 8px;
+            font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+            color: var(--fg-muted); margin-bottom: 10px;
         }
-
+        .examples-list { display: grid; gap: 8px; }
         .example-chip {
-            background: white;
-            border: 1px solid #bfdbfe;
-            border-radius: 40px;
-            padding: 8px 14px;
-            font-size: 0.75rem;
-            margin-bottom: 8px;
-            cursor: pointer;
-            transition: all 0.15s;
-            text-align: left;
-            width: 100%;
-            font-weight: 500;
-            color: #1e293b;
+            display: flex; align-items: center; gap: 10px;
+            width: 100%; min-height: 46px; padding: 10px 12px;
+            text-align: left; font: inherit; font-size: 0.85rem; font-weight: 500; line-height: 1.4;
+            color: var(--fg-2); background: var(--bg-2);
+            border: 1px solid var(--border); border-radius: var(--radius-md);
+            cursor: pointer; touch-action: manipulation;
+            transition: border-color .2s var(--ease), background-color .2s var(--ease);
         }
-
-        .example-chip:hover {
-            background: #dbeafe;
-            transform: translateX(4px);
-            border-color: #4f46e5;
+        .example-chip .ico {
+            width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
+            display: grid; place-items: center; background: var(--muted); color: var(--accent);
         }
+        .example-chip:active { border-color: var(--accent); }
 
-        .results-panel {
-            flex: 1;
-            padding: 28px 32px;
-            background: #ffffff;
-        }
-
+        /* ===== Results ===== */
+        .results-panel { padding: 18px 16px; min-width: 0; }
         .results-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            flex-wrap: wrap;
-            margin-bottom: 28px;
-            border-bottom: 2px solid #eef2ff;
-            padding-bottom: 16px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+            margin-bottom: 16px;
         }
-
         .results-header h2 {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: #0f172a;
+            display: flex; align-items: center; gap: 8px;
+            font-family: var(--font-mono); font-size: 1.05rem; font-weight: 700;
         }
-
         .test-counter {
-            background: #eef2ff;
-            padding: 6px 16px;
-            border-radius: 40px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: #4f46e5;
+            font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600;
+            padding: 6px 12px; border-radius: 999px;
+            background: var(--muted); color: var(--fg-2); border: 1px solid var(--border);
         }
 
-        .compare-grid {
-            display: flex;
-            gap: 28px;
-            flex-wrap: wrap;
-        }
+        .compare-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
 
         .card {
-            flex: 1;
-            min-width: 280px;
-            background: #fefefe;
-            border-radius: 28px;
-            border: 1px solid #e9eef3;
-            box-shadow: 0 8px 20px rgba(0,0,0,0.02);
-            overflow: hidden;
+            background: var(--bg-2);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            overflow: hidden; min-width: 0;
+            border-top: 3px solid var(--border-strong);
         }
+        .card.framework { border-top-color: var(--violet); }
+        .card.baseline { border-top-color: var(--fg-muted); }
+        .card-header { padding: 14px 16px; border-bottom: 1px solid var(--border); background: var(--card); }
+        .card-header h3 { display: flex; align-items: center; gap: 8px; font-size: 1rem; font-weight: 600; flex-wrap: wrap; }
+        .badge-baseline, .badge-framework {
+            font-family: var(--font-mono); font-size: 0.66rem; font-weight: 600;
+            padding: 3px 9px; border-radius: 999px;
+        }
+        .badge-baseline { background: var(--muted); color: var(--fg-2); border: 1px solid var(--border-strong); }
+        .badge-framework { background: var(--violet-soft); color: var(--violet); border: 1px solid rgba(167,139,250,0.35); }
 
-        .card-header {
-            padding: 20px 24px;
-            background: #fafcff;
-            border-bottom: 1px solid #edf2f7;
+        .stats-row { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+        .stats-row > span {
+            font-family: var(--font-mono); font-size: 0.72rem; color: var(--fg-muted);
+            padding: 4px 9px; border-radius: 8px; background: var(--bg-2); border: 1px solid var(--border);
+            white-space: nowrap;
         }
-
-        .card-header h3 {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 1.25rem;
-            flex-wrap: wrap;
-        }
-
-        .badge-baseline {
-            background: #475569;
-            color: white;
-            padding: 4px 12px;
-            border-radius: 40px;
-            font-size: 0.7rem;
-        }
-
-        .badge-framework {
-            background: #8b5cf6;
-            color: white;
-            padding: 4px 12px;
-            border-radius: 40px;
-            font-size: 0.7rem;
-        }
-
-        .stats-row {
-            margin-top: 12px;
-            display: flex;
-            gap: 18px;
-            font-size: 0.75rem;
-            color: #475569;
-            font-weight: 500;
-            flex-wrap: wrap;
-        }
-
-        .score-highlight {
-            background: #dcfce7;
-            color: #15803d;
-            padding: 2px 10px;
-            border-radius: 20px;
-            font-weight: 700;
-        }
+        .score-highlight { color: var(--accent); font-weight: 700; }
 
         .card-content {
-            padding: 24px;
-            max-height: 520px;
-            overflow-y: auto;
-            line-height: 1.55;
-            color: #1e293b;
-            font-size: 0.9rem;
-            white-space: pre-wrap;
-            word-break: break-word;
+            padding: 16px;
+            max-height: 60vh; max-height: 60dvh;
+            overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+            font-size: 0.92rem; line-height: 1.7; color: var(--fg-2);
+            white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
         }
+        .card-content::-webkit-scrollbar { width: 6px; }
+        .card-content::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+        .empty { color: #64748B; text-align: center; padding: 36px 12px; font-size: 0.85rem; }
 
         .concepts-preview {
-            margin-top: 28px;
-            background: #f1f5f9;
-            border-radius: 20px;
-            padding: 18px 22px;
-            border-left: 5px solid #8b5cf6;
+            margin-top: 16px; padding: 14px 16px;
+            background: var(--violet-soft); border: 1px solid rgba(167,139,250,0.3);
+            border-radius: var(--radius-md);
         }
-
-        .concepts-preview h4 {
-            font-size: 0.85rem;
-            font-weight: 700;
-            margin-bottom: 10px;
-            color: #4c1d95;
-        }
-
-        .tag-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
+        .concepts-preview h4 { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; font-weight: 600; color: var(--violet); margin-bottom: 10px; }
+        .tag-list { display: flex; flex-wrap: wrap; gap: 8px; }
         .tag {
-            background: white;
-            border-radius: 40px;
-            padding: 5px 14px;
-            font-size: 0.75rem;
-            font-weight: 500;
-            color: #334155;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-            border: 1px solid #cbd5e1;
-        }
-
-        .status-bar {
-            background: #f1f5f9;
-            padding: 12px 28px;
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.75rem;
-            color: #334155;
-            border-top: 1px solid #e2e8f0;
+            font-size: 0.75rem; font-weight: 500; color: var(--fg-2);
+            padding: 5px 11px; border-radius: 999px;
+            background: var(--bg-2); border: 1px solid var(--border-strong);
         }
 
         .error-message {
-            background: #fee2e2;
-            border-radius: 20px;
-            padding: 14px 20px;
-            color: #b91c1c;
-            margin-top: 20px;
-            font-size: 0.85rem;
-            font-weight: 500;
+            margin-top: 16px; padding: 14px 16px;
+            background: var(--danger-soft); color: var(--danger);
+            border: 1px solid rgba(248,113,113,0.35); border-radius: var(--radius-md);
+            font-size: 0.85rem; white-space: pre-wrap; overflow-wrap: anywhere;
         }
-
         .warning-message {
-            background: #fef3c7;
-            border-radius: 20px;
-            padding: 12px 16px;
-            color: #92400e;
-            margin-bottom: 16px;
+            margin-bottom: 14px; padding: 12px 14px;
+            background: var(--warn-soft); color: var(--warn);
+            border: 1px solid rgba(251,191,36,0.3); border-radius: var(--radius-md);
             font-size: 0.8rem;
         }
 
+        .status-bar {
+            position: sticky; bottom: 0; z-index: 10;
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            padding: 10px 16px calc(10px + var(--safe-b));
+            background: rgba(11,17,32,0.9);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid var(--border);
+            font-family: var(--font-mono); font-size: 0.72rem; color: var(--fg-muted);
+        }
+        #statusMessage { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 8px; }
+        #statusMessage::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); flex-shrink: 0; }
+        #liveClock { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
         .spinner-small {
-            display: inline-block;
-            width: 16px;
-            height: 16px;
-            border: 2px solid #e2e8f0;
-            border-top: 2px solid #4f46e5;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            margin-right: 8px;
-            vertical-align: middle;
+            display: inline-block; width: 16px; height: 16px;
+            border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%;
+            animation: spin 0.8s linear infinite; margin-right: 8px; vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ===== Tablet ===== */
+        @media (min-width: 640px) {
+            .header { padding-left: 24px; padding-right: 24px; }
+            .main-flex { padding: 20px 24px; gap: 20px; }
+            .control-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 22px; }
+            .question-area, .examples-box { grid-column: 1 / -1; }
+            .examples-list { grid-template-columns: 1fr 1fr; }
+            .results-panel { padding: 22px; }
+            .status-bar { padding-left: 24px; padding-right: 24px; }
         }
 
-        @keyframes spin {
-            0% { transform: rotate(0deg);}
-            100% { transform: rotate(360deg);}
+        /* ===== Desktop: 侧栏 + 双列对比 ===== */
+        @media (min-width: 1024px) {
+            .main-flex { flex-direction: row; align-items: flex-start; }
+            .control-panel {
+                display: flex; width: 360px; flex-shrink: 0;
+                position: sticky; top: 96px;
+            }
+            .examples-list { grid-template-columns: 1fr; }
+            .results-panel { flex: 1; }
+            .compare-grid { grid-template-columns: 1fr 1fr; }
+            .card-content { max-height: 560px; }
         }
 
-        button:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
+        /* ===== Small phones ===== */
+        @media (max-width: 380px) {
+            .main-flex { padding: 12px; }
+            .control-panel, .results-panel { padding: 14px 12px; }
+            .badge-model { display: none; }
+            .btn { padding: 12px 14px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
         }
     </style>
 </head>
 <body>
-<div class="container">
-    <div class="header">
-        <h1>⚡ AI 验证测试平台 <span class="badge-model">Gemini 2.5 Flash / Gemini 2.5 Pro</span></h1>
-        <p>实时对比「直接调用模型」与「动态概念框架 + 模型」的回答质量 | 支持创新性、深度、实用性自动评分</p>
-    </div>
+<div class="app">
+    <header class="header">
+        <div class="header-row">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg class="i" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                </div>
+                <h1>AI 验证测试平台</h1>
+            </div>
+            <span class="badge-model">NVIDIA API</span>
+        </div>
+        <p>实时对比「直接调用模型」与「动态概念框架 + 模型」的回答质量 · 创新性 / 深度 / 实用性自动评分</p>
+    </header>
 
-    <div class="main-flex">
-        <div class="control-panel">
+    <main class="main-flex">
+        <section class="control-panel panel" aria-label="测试设置">
             <div class="api-section">
-                <label>🔑 Gemini API Key (Google AI Studio)</label>
-                <input type="password" id="apiKeyInput" placeholder="粘贴你的 Gemini API Key（AIza 或 AQ. 开头均可）" autocomplete="off">
-                <div style="font-size: 0.7rem; color: #4b5563; margin-top: 6px;">支持 Gemini 2.5 Flash, Gemini 2.5 Pro, Gemini 2.0 Flash<br>新旧两种格式的 Key 均可使用（AIza… 或 AQ.… 开头，只需非空）。<br>免费获取：<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#4f46e5;">aistudio.google.com/apikey</a></div>
+                <label class="field-label" for="apiKeyInput">
+                    <svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg>
+                    NVIDIA API Key
+                </label>
+                <input class="input" type="password" id="apiKeyInput" placeholder="输入 NVIDIA API Key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+                <div class="hint">在 <a href="https://build.nvidia.com/" target="_blank" rel="noopener noreferrer">build.nvidia.com</a> 获取 · 不保存密钥</div>
+                <details class="hint">
+                    <summary>自定义 API 地址（可选）</summary>
+                    <label class="field-label" for="apiBaseInput">OpenAI 兼容接口地址</label>
+                    <input class="input" type="text" id="apiBaseInput" autocomplete="off" autocapitalize="off" spellcheck="false">
+                    <p class="hint">仅使用信任的代理，它会收到你的 API Key 和请求内容。</p>
+                </details>
             </div>
 
             <div class="api-section">
-                <label>🤖 选择模型</label>
-                <select id="modelSelect">
-                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (推荐，快且强)</option>
-                    <option value="gemini-2.5-pro">Gemini 2.5 Pro (最强推理)</option>
-                    <option value="gemini-2.0-flash">Gemini 2.0 Flash (快速)</option>
+                <label class="field-label" for="modelSelect">
+                    <svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+                    选择模型
+                </label>
+                <select class="select" id="modelSelect" disabled aria-describedby="modelHint">
+                    <option value="">请先加载模型</option>
                 </select>
+                <div class="button-group">
+                    <button class="btn btn-secondary" id="loadModelsBtn" type="button" disabled>加载模型</button>
+                </div>
+                <div class="hint" id="modelHint" role="status">填写 NVIDIA API Key 后即可加载模型。</div>
             </div>
 
             <div class="question-area">
-                <label>💡 输入研究课题 / 问题</label>
-                <textarea id="questionInput" placeholder="例如：请自主提出一个结合量子计算、生物进化和神经科学的创新性研究课题，并说明其理论价值和商业应用前景..."></textarea>
+                <label class="field-label" for="questionInput">
+                    <svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+                    研究课题 / 问题
+                </label>
+                <textarea class="textarea" id="questionInput" placeholder="例如：请自主提出一个结合量子计算、生物进化和神经科学的创新性研究课题，并说明其理论价值和商业应用前景..."></textarea>
                 <div class="button-group">
-                    <button class="btn-primary" id="startTestBtn">🚀 开始对比测试</button>
-                    <button class="btn-secondary" id="clearBtn">🗑️ 清空结果</button>
+                    <button class="btn btn-primary" id="startTestBtn" disabled>开始对比测试</button>
+                    <button class="btn btn-secondary" id="clearBtn" aria-label="清空结果">
+                        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+                        清空
+                    </button>
                 </div>
             </div>
 
             <div class="examples-box">
-                <h3>📋 示例问题（点击填充）</h3>
-                <button class="example-chip" data-example="1">🧬 量子计算+生物进化+神经科学的交叉课题</button>
-                <button class="example-chip" data-example="2">📈 基于量子传感的金融微观情绪预警系统</button>
-                <button class="example-chip" data-example="3">🛡️ 拓扑绝缘体+联邦学习安全框架设计</button>
-                <button class="example-chip" data-example="4">🐦 仿生群集算法优化6G通信自组织网络</button>
+                <h3>示例问题</h3>
+                <div class="examples-list">
+                    <button class="example-chip" data-example="1">
+                        <span class="ico" aria-hidden="true"><svg class="i i-sm" viewBox="0 0 24 24"><path d="M2 15c6.667-6 13.333 0 20-6M2 9c6.667 6 13.333 0 20 6M5 10.5v3M19 10.5v3M12 9v6"/></svg></span>
+                        量子计算 + 生物进化 + 神经科学交叉课题
+                    </button>
+                    <button class="example-chip" data-example="2">
+                        <span class="ico" aria-hidden="true"><svg class="i i-sm" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
+                        量子传感金融微观情绪预警系统
+                    </button>
+                    <button class="example-chip" data-example="3">
+                        <span class="ico" aria-hidden="true"><svg class="i i-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+                        拓扑绝缘体 + 联邦学习安全框架
+                    </button>
+                    <button class="example-chip" data-example="4">
+                        <span class="ico" aria-hidden="true"><svg class="i i-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></svg></span>
+                        仿生群集算法优化 6G 自组织网络
+                    </button>
+                </div>
             </div>
-        </div>
+        </section>
 
-        <div class="results-panel">
+        <section class="results-panel panel" aria-label="验证结果">
             <div class="results-header">
-                <h2>📊 验证结果对比</h2>
-                <div class="test-counter" id="testCountDisplay">📌 已测试: 0 次</div>
+                <h2>
+                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></svg>
+                    验证结果对比
+                </h2>
+                <div class="test-counter" id="testCountDisplay">已测试: 0 次</div>
             </div>
 
             <div id="corsWarning" class="warning-message" style="display: none;">
-                ⚠️ 注意：如果您在本地HTML文件直接运行（file://协议），可能遇到CORS跨域限制。建议使用本地服务器运行，或安装浏览器CORS插件。
+                NVIDIA 接口可能阻止浏览器跨域请求。请运行项目中的 python3 serve.py 后打开 http://127.0.0.1:8000/，或配置可信代理。
             </div>
 
             <div class="compare-grid">
-                <div class="card">
+                <article class="card baseline">
                     <div class="card-header">
-                        <h3>🧠 纯模型 <span class="badge-baseline">基线</span></h3>
+                        <h3>纯模型 <span class="badge-baseline">基线</span></h3>
                         <div class="stats-row">
                             <span id="baselineScoreBadge">评分: —</span>
                             <span id="baselineWords">字数: —</span>
@@ -442,13 +441,13 @@
                         </div>
                     </div>
                     <div class="card-content" id="baselineContentArea">
-                        <div style="color: #94a3b8; text-align: center; padding: 32px;">✨ 等待测试开始</div>
+                        <div class="empty">等待测试开始</div>
                     </div>
-                </div>
+                </article>
 
-                <div class="card">
+                <article class="card framework">
                     <div class="card-header">
-                        <h3>🚀 优化框架 + 模型 <span class="badge-framework">实验组</span></h3>
+                        <h3>优化框架 + 模型 <span class="badge-framework">实验组</span></h3>
                         <div class="stats-row">
                             <span id="frameworkScoreBadge">评分: —</span>
                             <span id="frameworkWords">字数: —</span>
@@ -456,34 +455,40 @@
                         </div>
                     </div>
                     <div class="card-content" id="frameworkContentArea">
-                        <div style="color: #94a3b8; text-align: center; padding: 32px;">✨ 等待测试开始</div>
+                        <div class="empty">等待测试开始</div>
                     </div>
-                </div>
+                </article>
             </div>
 
             <div class="concepts-preview" id="conceptsPanel" style="display: none;">
-                <h4>🔬 动态生成的概念框架 (为优化组注入跨学科视角)</h4>
+                <h4>
+                    <svg class="i i-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                    动态生成的概念框架（为实验组注入跨学科视角）
+                </h4>
                 <div class="tag-list" id="conceptTagsList"></div>
             </div>
 
             <div id="globalErrorMsg" style="display: none;"></div>
-        </div>
-    </div>
+        </section>
+    </main>
 
-    <div class="status-bar">
-        <div id="statusMessage">✅ 就绪 | 直接调用 Google Gemini API (无需本地代理)</div>
+    <footer class="status-bar">
+        <div id="statusMessage" role="status">就绪 | NVIDIA API</div>
         <div id="liveClock"></div>
-    </div>
+    </footer>
 </div>
 
 <script>
-    // 直接使用 Google Gemini 官方 API 地址 (generateContent)
-    const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+    const DEFAULT_API_BASE = document.querySelector('meta[name="nvidia-api-base"]').content;
     
     let testCount = 0;
     let isRunning = false;
+    let modelRequest = null;
 
     const apiKeyInput = document.getElementById('apiKeyInput');
+    const apiBaseInput = document.getElementById('apiBaseInput');
+    const loadModelsBtn = document.getElementById('loadModelsBtn');
+    const modelHint = document.getElementById('modelHint');
     const modelSelect = document.getElementById('modelSelect');
     const questionInput = document.getElementById('questionInput');
     const startBtn = document.getElementById('startTestBtn');
@@ -502,21 +507,11 @@
     const statusMsgDiv = document.getElementById('statusMessage');
     const globalErrorDiv = document.getElementById('globalErrorMsg');
     const corsWarning = document.getElementById('corsWarning');
+    apiBaseInput.value = DEFAULT_API_BASE;
 
     function updateStatus(msg, isError = false) {
-        statusMsgDiv.innerHTML = isError ? `⚠️ ${msg}` : `✅ ${msg}`;
-        if (isError) console.error(msg);
-        else console.log(msg);
-    }
-
-    function showInlineAlert(msg) {
-        const errDiv = document.createElement('div');
-        errDiv.className = 'error-message';
-        errDiv.innerText = '⚠️ ' + msg;
-        globalErrorDiv.innerHTML = '';
-        globalErrorDiv.appendChild(errDiv);
-        globalErrorDiv.style.display = 'block';
-        updateStatus(msg, true);
+        statusMsgDiv.textContent = isError ? `错误 · ${msg}` : msg;
+        statusMsgDiv.style.color = isError ? 'var(--danger)' : '';
     }
 
     function updateClock() {
@@ -547,8 +542,8 @@
     });
 
     clearBtn.addEventListener('click', () => {
-        baselineContentDiv.innerHTML = '<div style="color: #94a3b8; text-align: center; padding: 32px;">✨ 等待测试开始</div>';
-        frameworkContentDiv.innerHTML = '<div style="color: #94a3b8; text-align: center; padding: 32px;">✨ 等待测试开始</div>';
+        baselineContentDiv.innerHTML = '<div class="empty">等待测试开始</div>';
+        frameworkContentDiv.innerHTML = '<div class="empty">等待测试开始</div>';
         conceptsPanel.style.display = 'none';
         baselineScoreSpan.innerHTML = '评分: —';
         frameworkScoreSpan.innerHTML = '评分: —';
@@ -624,61 +619,119 @@ ${question}
 要求：具有愿景性且可落地，突出概念框架带来的独特优势。`;
     }
 
-    async function callLLM(messages, apiKey, model, isFramework = false) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 120000);
+    function apiBaseUrl() {
+        const raw = apiBaseInput.value.trim() || DEFAULT_API_BASE;
+        let url;
         try {
-            // 把 system / user 消息拆成 Gemini 的 systemInstruction + contents 结构
-            let systemText = "";
-            const contents = [];
-            messages.forEach(m => {
-                if (m.role === "system") {
-                    systemText += (systemText ? "\n" : "") + m.content;
-                } else {
-                    contents.push({
-                        role: m.role === "assistant" ? "model" : "user",
-                        parts: [{ text: m.content }]
-                    });
-                }
-            });
-            const requestBody = {
-                contents: contents,
-                generationConfig: {
-                    temperature: isFramework ? 0.85 : 0.7,
-                    maxOutputTokens: 2000
-                }
-            };
-            if (systemText) {
-                requestBody.systemInstruction = { parts: [{ text: systemText }] };
-            }
-            const response = await fetch(`${GEMINI_API_BASE}/${model}:generateContent`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-goog-api-key': apiKey
-                },
-                body: JSON.stringify(requestBody),
-                signal: controller.signal
-            });
-            clearTimeout(timeoutId);
-            if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                const errMsg = errData.error?.message || `HTTP ${response.status}`;
-                throw new Error(`${errMsg}`);
-            }
-            const data = await response.json();
-            const candidate = data.candidates && data.candidates[0];
-            const parts = candidate && candidate.content && candidate.content.parts;
-            const text = parts ? parts.map(part => part.text || "").join("") : "";
-            if (!text) {
-                const blockReason = data.promptFeedback && data.promptFeedback.blockReason;
-                throw new Error(blockReason ? `内容被 Gemini 安全策略拦截: ${blockReason}` : "无效响应格式");
-            }
-            return text;
-        } catch (err) {
-            clearTimeout(timeoutId);
-            throw err;
+            url = raw.startsWith('/') && !raw.startsWith('//') ? new URL(raw, location.origin) : new URL(raw);
+        } catch {
+            throw new Error("请输入有效的 API 地址。");
         }
+        const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+        if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
+            url.username || url.password || url.search || url.hash) {
+            throw new Error("API 地址必须使用 HTTPS（本机可用 HTTP），且不能包含凭据、查询参数或片段。");
+        }
+        return url.href.replace(/\/+$/, '');
+    }
+
+    async function requestNvidia(base, path, apiKey, { body, controller = new AbortController(), timeout = 120000 } = {}) {
+        const timeoutId = setTimeout(() => controller.abort(), timeout);
+        try {
+            let response;
+            try {
+                response = await fetch(`${base}${path}`, {
+                    method: body ? 'POST' : 'GET',
+                    headers: {
+                        Authorization: `Bearer ${apiKey}`,
+                        ...(body && { 'Content-Type': 'application/json' })
+                    },
+                    body: body ? JSON.stringify(body) : undefined,
+                    credentials: 'omit',
+                    redirect: 'error',
+                    signal: controller.signal
+                });
+            } catch (err) {
+                if (err.name === 'AbortError') throw err;
+                throw new Error("无法连接 API（可能是网络或 CORS 限制）。请运行 python3 serve.py 使用本地代理，或配置可信代理。");
+            }
+            const data = await response.json().catch(err => {
+                if (err.name === 'AbortError') throw err;
+                return null;
+            });
+            if (!response.ok) {
+                const detail = data?.error?.message;
+                const safeDetail = typeof detail === 'string' ? detail.split(apiKey).join('***') : '';
+                throw new Error(`HTTP ${response.status}${safeDetail ? ` · ${safeDetail}` : ''}`);
+            }
+            if (!data) throw new Error("API 返回了无效的 JSON。");
+            return data;
+        } catch (err) {
+            if (err.name === 'AbortError') throw new Error("API 请求超时，请重试。");
+            throw err;
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    }
+
+    function syncControls() {
+        apiKeyInput.disabled = apiBaseInput.disabled = isRunning;
+        loadModelsBtn.disabled = isRunning || !!modelRequest || !apiKeyInput.value.trim();
+        modelSelect.disabled = isRunning || modelSelect.options.length <= 1;
+        startBtn.disabled = isRunning || !modelSelect.value;
+    }
+
+    function resetModels() {
+        modelRequest?.abort();
+        modelRequest = null;
+        modelSelect.replaceChildren(new Option("请先加载模型", ""));
+        modelHint.textContent = "请加载模型并选择要测试的模型。";
+        syncControls();
+    }
+
+    async function loadModels() {
+        const apiKey = apiKeyInput.value.trim();
+        if (!apiKey || modelRequest || isRunning) return;
+
+        resetModels();
+        const controller = new AbortController();
+        modelRequest = controller;
+        modelHint.textContent = "正在加载模型…";
+        syncControls();
+        try {
+            const data = await requestNvidia(apiBaseUrl(), '/models', apiKey, { controller, timeout: 20000 });
+            if (modelRequest !== controller) return;
+            if (!Array.isArray(data.data)) throw new Error("API 返回了无效的模型列表。");
+            const ids = [...new Set(data.data.map(model => model?.id)
+                .filter(id => typeof id === 'string' && id.trim()))].sort();
+            if (!ids.length) throw new Error("此接口没有返回可用模型。");
+            modelSelect.replaceChildren(new Option("请选择模型", ""), ...ids.map(id => new Option(id, id)));
+            modelHint.textContent = `已读取 ${ids.length} 个模型。请选择支持聊天补全的模型。`;
+        } catch (err) {
+            if (modelRequest === controller) modelHint.textContent = `加载失败：${err.message}`;
+        } finally {
+            if (modelRequest === controller) {
+                modelRequest = null;
+                syncControls();
+            }
+        }
+    }
+
+    async function callLLM(messages, base, apiKey, model, isFramework = false) {
+        const data = await requestNvidia(base, '/chat/completions', apiKey, {
+            body: {
+                model,
+                messages,
+                temperature: isFramework ? 0.85 : 0.7,
+                max_tokens: 8192
+            }
+        });
+        const choice = data.choices?.[0];
+        const text = choice?.message?.content;
+        if (typeof text !== 'string' || !text.trim()) {
+            throw new Error(choice?.finish_reason ? `无有效输出 (${choice.finish_reason})` : "模型没有返回文本。");
+        }
+        return text;
     }
 
     async function runComparison() {
@@ -690,24 +743,25 @@ ${question}
         const question = questionInput.value.trim();
         const selectedModel = modelSelect.value;
         
-        if (!apiKey) {
-            showInlineAlert("请填写 Gemini API Key");
+        if (!apiKey || !selectedModel) {
+            updateStatus("请先填写 NVIDIA API Key、加载模型并选择模型。", true);
             return;
         }
         if (!question) {
-            showInlineAlert("请输入测试问题");
+            alert("请输入测试问题");
             return;
         }
         
+        const base = apiBaseUrl();
         isRunning = true;
-        startBtn.disabled = true;
-        startBtn.innerText = "⏳ 测试中...";
+        syncControls();
+        startBtn.innerText = "测试中...";
         globalErrorDiv.style.display = 'none';
         corsWarning.style.display = window.location.protocol === 'file:' ? 'block' : 'none';
         updateStatus(`正在调用 ${selectedModel} 进行双路对比...`);
         
-        baselineContentDiv.innerHTML = '<div style="text-align:center; padding:40px;"><span class="spinner-small"></span> 纯模型思考中...</div>';
-        frameworkContentDiv.innerHTML = '<div style="text-align:center; padding:40px;"><span class="spinner-small"></span> 优化框架生成中...</div>';
+        baselineContentDiv.innerHTML = '<div class="empty"><span class="spinner-small"></span> 纯模型思考中...</div>';
+        frameworkContentDiv.innerHTML = '<div class="empty"><span class="spinner-small"></span> 优化框架生成中...</div>';
         
         const startTotal = Date.now();
         let baselineResult = null, frameworkResult = null;
@@ -725,9 +779,9 @@ ${question}
             { role: "user", content: enhancedPrompt }
         ];
         
-        const baselinePromise = callLLM(baselineMessages, apiKey, selectedModel, false)
+        const baselinePromise = callLLM(baselineMessages, base, apiKey, selectedModel, false)
             .catch(err => { baselineError = err; return null; });
-        const frameworkPromise = callLLM(frameworkMessages, apiKey, selectedModel, true)
+        const frameworkPromise = callLLM(frameworkMessages, base, apiKey, selectedModel, true)
             .catch(err => { frameworkError = err; return null; });
         
         [baselineResult, frameworkResult] = await Promise.all([baselinePromise, frameworkPromise]);
@@ -738,35 +792,35 @@ ${question}
         
         if (dynamicConcepts.length > 0 && frameworkResult) {
             conceptsPanel.style.display = 'block';
-            conceptTagsList.innerHTML = dynamicConcepts.map(c => `<span class="tag">🧩 ${c}</span>`).join('');
+            conceptTagsList.innerHTML = dynamicConcepts.map(c => `<span class="tag">${c}</span>`).join('');
         } else {
             conceptsPanel.style.display = 'none';
         }
         
-        const baselineEval = evaluateContent(baselineText);
-        const frameworkEval = evaluateContent(frameworkText);
+        const baselineEval = baselineResult && evaluateContent(baselineResult);
+        const frameworkEval = frameworkResult && evaluateContent(frameworkResult);
         
-        baselineContentDiv.innerHTML = `<div style="white-space: pre-wrap; line-height: 1.6;">${escapeHtml(baselineText)}</div>`;
-        frameworkContentDiv.innerHTML = `<div style="white-space: pre-wrap; line-height: 1.6;">${escapeHtml(frameworkText)}</div>`;
+        baselineContentDiv.innerHTML = `<div style="white-space: pre-wrap;">${escapeHtml(baselineText)}</div>`;
+        frameworkContentDiv.innerHTML = `<div style="white-space: pre-wrap;">${escapeHtml(frameworkText)}</div>`;
         
-        baselineScoreSpan.innerHTML = `评分: <span class="score-highlight">${baselineEval.overall}</span>`;
-        frameworkScoreSpan.innerHTML = `评分: <span class="score-highlight">${frameworkEval.overall}</span>`;
-        baselineWordsSpan.innerText = `字数: ${baselineText.length}`;
-        frameworkWordsSpan.innerText = `字数: ${frameworkText.length}`;
+        baselineScoreSpan.innerHTML = `评分: <span class="score-highlight">${baselineEval?.overall ?? '—'}</span>`;
+        frameworkScoreSpan.innerHTML = `评分: <span class="score-highlight">${frameworkEval?.overall ?? '—'}</span>`;
+        baselineWordsSpan.innerText = `字数: ${baselineResult?.length ?? '—'}`;
+        frameworkWordsSpan.innerText = `字数: ${frameworkResult?.length ?? '—'}`;
         baselineTimeSpan.innerText = `耗时: ${totalDuration}ms`;
         frameworkTimeSpan.innerText = `耗时: ${totalDuration}ms`;
         
         testCount++;
-        testCountDisplay.innerText = `📌 已测试: ${testCount} 次`;
-        let improvement = (frameworkEval.overall - baselineEval.overall).toFixed(3);
+        testCountDisplay.innerText = `已测试: ${testCount} 次`;
         
         if (!baselineError && !frameworkError) {
+            const improvement = (frameworkEval.overall - baselineEval.overall).toFixed(3);
             if (frameworkEval.overall > baselineEval.overall) {
-                updateStatus(`✅ 优化框架胜出！改进幅度: +${improvement} | 总耗时 ${totalDuration}ms`);
+                updateStatus(`优化框架胜出 · 改进 +${improvement} · 总耗时 ${totalDuration}ms`);
             } else if (frameworkEval.overall < baselineEval.overall) {
-                updateStatus(`📊 基线模型胜出 | 差异: ${improvement} | 总耗时 ${totalDuration}ms`);
+                updateStatus(`基线模型胜出 · 差异 ${improvement} · 总耗时 ${totalDuration}ms`);
             } else {
-                updateStatus(`⚖️ 两者评分持平 | 总耗时 ${totalDuration}ms`);
+                updateStatus(`两者评分持平 · 总耗时 ${totalDuration}ms`);
             }
         } else {
             updateStatus(`部分调用出错: 纯模型 ${baselineError?.message || 'OK'} | 框架 ${frameworkError?.message || 'OK'}`, true);
@@ -775,10 +829,10 @@ ${question}
         if (baselineError || frameworkError) {
             const errDiv = document.createElement('div');
             errDiv.className = 'error-message';
-            let errMsg = `⚠️ 错误详情:\n`;
+            let errMsg = `错误详情:\n`;
             if (baselineError) errMsg += `纯模型: ${baselineError.message}\n`;
             if (frameworkError) errMsg += `优化框架: ${frameworkError.message}\n`;
-            errMsg += `\n提示: 请检查 Gemini API Key 是否有效、Google AI Studio 免费额度是否用尽、模型 ${selectedModel} 是否可访问。`;
+            errMsg += `\n提示: 请检查 NVIDIA API Key、额度，以及模型 ${selectedModel} 是否支持聊天补全。`;
             errDiv.innerText = errMsg;
             globalErrorDiv.innerHTML = '';
             globalErrorDiv.appendChild(errDiv);
@@ -788,8 +842,8 @@ ${question}
         }
         
         isRunning = false;
-        startBtn.disabled = false;
-        startBtn.innerText = "🚀 开始对比测试";
+        syncControls();
+        startBtn.innerText = "开始对比测试";
     }
     
     function escapeHtml(str) {
@@ -798,11 +852,17 @@ ${question}
             if (m === '<') return '&lt;';
             if (m === '>') return '&gt;';
             return m;
-        }).replace(/\n/g, '<br>');
+        });
     }
-    
+
+    apiKeyInput.addEventListener('input', resetModels);
+    apiBaseInput.addEventListener('input', resetModels);
+    apiKeyInput.addEventListener('change', () => {
+        if (!apiBaseInput.value.trim() || apiBaseInput.value.trim() === DEFAULT_API_BASE) loadModels();
+    });
+    loadModelsBtn.addEventListener('click', loadModels);
+    modelSelect.addEventListener('change', syncControls);
     startBtn.addEventListener('click', runComparison);
-    updateStatus("就绪 | 直接调用 Google Gemini 官方 API (无需本地代理)");
 </script>
 </body>
 </html>
